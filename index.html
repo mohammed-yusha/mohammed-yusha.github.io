@@ -1925,7 +1925,7 @@ function openDD(key,k){
  ddD=DD[key];ddK=Math.max(0,Math.min(k||0,ddD.posters.length-1));ddBack=document.activeElement;
  ddRender();if(ddD.posters.length===1&&k>0&&ddD.posters[0].imgs.length>k)ddSetVar(k);dd.classList.add('open');document.body.style.overflow='hidden';$('#ddX').focus();
 }
-function closeDD(){dd.classList.remove('open');if(!pj.classList.contains('open'))document.body.style.overflow='';ddBack&&ddBack.focus&&ddBack.focus()}
+function closeDD(){dd.classList.remove('open');if(!pj.classList.contains('open'))document.body.style.overflow='';ddBack&&ddBack.focus&&ddBack.focus({preventScroll:true})}
 $('#ddX').onclick=closeDD;
 dd.addEventListener('click',e=>{
  if(e.target===dd){closeDD();return}
@@ -1991,7 +1991,7 @@ const mo=$('#dsMore');if(mo){mo.hidden=!(typeof DD!=='undefined'&&DD[d.k]);mo.da
 }
 dsSelect(0);
 const dsBox=$('#bento'),canHover=matchMedia('(hover:hover) and (pointer:fine)').matches;
-dsBox.addEventListener('click',e=>{const r=e.target.closest('[data-ds]');if(r){dsGo(+r.dataset.ds);return}const c=e.target.closest('.ds-card');if(c&&c.dataset.d!==undefined)dsLockTo(+c.dataset.d)});
+dsBox.addEventListener('click',e=>{const r=e.target.closest('[data-ds]');if(r){dsGo(+r.dataset.ds);return}});
 dsBox.addEventListener('contextmenu',e=>{const r=e.target.closest('[data-ds]');if(r)dsLockTo(+r.dataset.ds)});
 if(canHover)dsBox.addEventListener('mouseover',e=>{const r=e.target.closest('[data-ds]');if(!r)return;clearTimeout(dsT);dsT=setTimeout(()=>{if(dsLocked>=0)return;const k=+r.dataset.ds;dsSelect(k);dsPaint(k)},90)});
 dsBox.addEventListener('keydown',e=>{
@@ -2033,21 +2033,28 @@ function dsFrame(){
  const idx=Math.max(0,Math.min(N-1,Math.round(pos)));
  if(idx!==dsLast){dsLast=idx;if(idx!==dsI)dsSelect(idx)}
 }
+function dsJump(y){const el=document.documentElement,p=el.style.scrollBehavior;el.style.scrollBehavior='auto';scrollTo(scrollX,Math.max(0,y));el.style.scrollBehavior=p}
 function dsLockTo(i){
  const N=DESIGNS.length;i=(i+N)%N;
  if(dsLocked<0){
-  /* freeze the pinned panel exactly where it is, then let it scroll like normal page content (no waiting) */
+  /* freeze the stage where it is on screen: drop the scroll-through space and shift the scroll by the same amount (no blank gap above) */
   const s=Math.max(0,Math.min(N*dsStep,dsScrolled()));
-  dsTrack.style.height='auto';dsTrack.style.paddingTop=s+'px';dsTrack.classList.add('static');
+  dsLocked=i;
+  dsTrack.style.height='auto';dsTrack.style.paddingTop='';dsTrack.classList.add('static');
+  dsJump(scrollY-s);
  }
  dsLocked=i;dsLast=i;dsSelect(i);dsPaint(i);
  dsProg.style.width=((i+1)/N*100)+'%';
  $('#dsUnlock').hidden=false;
 }
 function dsUnlock(){
+ const i=dsLocked,T=scrollY+dsTrack.getBoundingClientRect().top;
  dsLocked=-1;dsLast=-1;$('#dsUnlock').hidden=true;
  dsTrack.classList.remove('static');dsTrack.style.paddingTop='';
- dsLayout();dsFrame();
+ dsLayout();
+ /* resume scrolling from the collection that was pinned, with the stage staying put */
+ if(i>=0)dsJump(T+i*dsStep-dsTopPx());
+ dsFrame();
 }
 function dsGo(i){dsLockTo(i)}
 $('#dsUnlock').addEventListener('click',dsUnlock);
